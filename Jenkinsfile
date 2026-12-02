@@ -1,24 +1,55 @@
 pipeline {
     agent any
 
+    tools {
+        jdk 'JAVA_HOME'
+        maven 'M2_HOME'
+    }
+
     stages {
-        stage('Build') {
+        stage('Récupération du code source') {
             steps {
-                echo 'Building the project...'
-                sh 'echo "Compilation started at $(date)"'
+                checkout scm
             }
         }
-        stage('Test') {
+
+        stage('Nettoyage') {
             steps {
-                echo 'Running tests...'
-                sh 'echo "Tests passed: 3/3"'
+                dir('backend') {
+                    sh 'mvn clean'
+                }
             }
         }
-        stage('Deploy') {
+
+        stage('Compilation') {
             steps {
-                echo 'Deploying application...'
-                sh 'echo "Deployed successfully"'
+                dir('backend') {
+                    sh 'mvn compile'
+                }
             }
+        }
+
+        stage('Tests unitaires') {
+            steps {
+                dir('backend') {
+                    sh 'mvn test'
+                }
+            }
+        }
+
+        stage('Génération du JAR') {
+            steps {
+                dir('backend') {
+                    sh 'mvn package -DskipTests'
+                }
+                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
         }
     }
 }
